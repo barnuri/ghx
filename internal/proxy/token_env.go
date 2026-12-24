@@ -2,12 +2,19 @@ package proxy
 
 import (
 	"bytes"
+	"cmp"
+	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"strings"
 
 	"github.com/barnuri/ghx/internal/config"
 )
+
+// InTokenCommandEnv is set for a token_command and everything it starts, so a gh in there that is
+// ghx again does not run the command again.
+const InTokenCommandEnv = "GHX_IN_TOKEN_COMMAND"
 
 const (
 	tokenEnv           = "GH_TOKEN"
@@ -29,6 +36,9 @@ func HasExplicitToken(env []string) bool {
 }
 
 func FetchToken(ghPath string, profile config.Profile) (string, error) {
+	if len(profile.TokenCommand) > 0 {
+		return runTokenCommand(profile)
+	}
 	var stderr bytes.Buffer
 	host := profile.HostOrDefault()
 	command := exec.Command(ghPath, "auth", "token", "--hostname", host, "--user", profile.User)
@@ -39,6 +49,25 @@ func FetchToken(ghPath string, profile config.Profile) (string, error) {
 			profile.User, host, strings.TrimSpace(stderr.String()), host)
 	}
 	return strings.TrimSpace(string(output)), nil
+}
+
+// runTokenCommand gives the command no stdin, because stdin belongs to gh: git-credential reads
+// its request from there.
+func runTokenCommand(profile config.Profile) (string, error) {
+	var stderr bytes.Buffer
+	command := exec.Command(profile.TokenCommand[0], profile.TokenCommand[1:]...)
+	command.Env = withVar(os.Environ(), InTokenCommandEnv, "1")
+	command.Stderr = &stderr
+	output, err := command.Output()
+	token := strings.TrimSpace(string(output))
+	if err == nil && token == "" {
+		err = errors.New("it printed nothing")
+	}
+	if err != nil {
+		return "", fmt.Errorf("token_command gave no token for user %s on %s: %s",
+			profile.User, profile.HostOrDefault(), cmp.Or(strings.TrimSpace(stderr.String()), err.Error()))
+	}
+	return token, nil
 }
 
 func WithProfile(env []string, profile config.Profile, token string) []string {

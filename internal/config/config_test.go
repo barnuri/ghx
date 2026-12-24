@@ -2,6 +2,7 @@ package config
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -34,6 +35,8 @@ func TestParseRejectsInvalid(t *testing.T) {
 		"unknown default profile":  "profiles: {work: {user: a}}\ndefault: nope",
 		"bad profile git_identity": "profiles: {work: {user: a, git_identity: never}}",
 		"bad global git_identity":  "git_identity: never",
+		"empty token_command":      "profiles: {work: {user: a, token_command: []}}",
+		"token_command no program": "profiles: {work: {user: a, token_command: [\"\", x]}}",
 		"bad yaml":                 "profiles: [",
 	}
 	for name, content := range cases {
@@ -42,6 +45,19 @@ func TestParseRejectsInvalid(t *testing.T) {
 				t.Fatal("expected error")
 			}
 		})
+	}
+}
+
+func TestParseTokenCommand(t *testing.T) {
+	cfg, err := Parse([]byte("profiles: {work: {user: a, token_command: [op, read, \"op://Work/github/token\"]}, personal: {user: b}}"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := cfg.Profiles["work"].TokenCommand; !slices.Equal(got, []string{"op", "read", "op://Work/github/token"}) {
+		t.Fatalf("work: got %q", got)
+	}
+	if got := cfg.Profiles["personal"].TokenCommand; got != nil {
+		t.Fatalf("personal: got %q", got)
 	}
 }
 

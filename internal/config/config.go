@@ -52,6 +52,9 @@ func (cfg Config) validate() error {
 		if profile.User == "" {
 			return fmt.Errorf("profile %q: user is required", name)
 		}
+		if profile.TokenCommand != nil && (len(profile.TokenCommand) == 0 || profile.TokenCommand[0] == "") {
+			return fmt.Errorf("profile %q: token_command must start with a program", name)
+		}
 		if !validIdentityMode(profile.GitIdentity) {
 			return fmt.Errorf("profile %q: git_identity must be %q or %q, got %q", name, IdentityOnce, IdentityAlways, profile.GitIdentity)
 		}
