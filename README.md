@@ -79,6 +79,7 @@ Full example: [examples/config.yaml](examples/config.yaml).
 |---|---|
 | `profiles.<name>.user` | gh login, as shown by `gh auth status` |
 | `profiles.<name>.host` | GitHub Enterprise host. Default: `github.com` |
+| `profiles.<name>.token_command` | program and arguments that print the token. Default: gh's stored token for `user`. See below |
 | `profiles.<name>.name` / `.email` | git `user.name` / `user.email` for repos of this profile. See below |
 | `profiles.<name>.git_identity` | `once` or `always`. See below |
 | `profiles.<name>.identity_from_github` | `true` takes a missing name or email from the GitHub account. See below |
@@ -175,6 +176,28 @@ email is the first of:
 ghx calls GitHub only when it is about to write a key, and caches the result for each login for
 one day.
 
+### Token from a command: `token_command`
+
+If you keep a token outside gh, for example in a password manager, set `token_command` to the
+program that prints it:
+
+```yaml
+profiles:
+  work:
+    user: my-work-login      # still required
+    token_command: [op, read, "op://Work/github/token"]
+```
+
+It is a list: the program, then its arguments. ghx runs it without a shell, so `~` and `$VARS`
+are not expanded. On github.com you don't need `gh auth login` for this account. ghx does not
+check that the token belongs to `user`.
+
+ghx runs the command each time it needs the token and does not store the output. The command
+gets no stdin, and ghx shows its stderr only when it fails or prints nothing. A prompt that the
+command writes to stderr is not shown, so unlock the password manager first.
+
+Inside the command, `gh` is plain gh, with your active gh account.
+
 ### Resolution order
 
 1. `GHX_PROFILE` environment variable
@@ -199,9 +222,9 @@ gh ghx version   Show the ghx version
 
 ## How it works
 
-ghx runs `gh auth token --user <login>` and starts the real gh with `GH_TOKEN` set
-(`GH_ENTERPRISE_TOKEN` and `GH_HOST` for an Enterprise host). It never runs `gh auth switch`,
-so terminals in different folders do not change each other's account.
+ghx runs `gh auth token --user <login>`, or the profile's `token_command`, and starts the real gh
+with `GH_TOKEN` set (`GH_ENTERPRISE_TOKEN` and `GH_HOST` for an Enterprise host). It never runs
+`gh auth switch`, so terminals in different folders do not change each other's account.
 
 - `gh auth ...` commands run without the token, so `gh auth login` and `gh auth status` work as
   usual. `gh auth git-credential` gets the token, so git pushes as the folder's account.

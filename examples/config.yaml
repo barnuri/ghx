@@ -8,6 +8,7 @@
 profiles:
   work:
     user: octo-work
+    # token_command: [op, read, "op://Work/github/token"]
     # email: octo@work.example.com
     # git_identity: always
   personal:
